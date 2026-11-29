@@ -433,15 +433,46 @@ a { color: inherit; text-decoration: none; }
 .gallery-stage { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; overflow-y: auto; max-height: calc(min(820px, 100vh - 60px) - 128px); padding: 2px 6px 6px 2px; scrollbar-color: rgba(46,42,36,.24) transparent; }
 .gallery-poster { position: relative; isolation: isolate; min-height: 486px; border: 1px solid var(--line); border-radius: 20px; padding: 12px; overflow: hidden; background: var(--surface); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 18px 44px rgba(46,42,36,.10); cursor: zoom-in; transform: translateY(20px) scale(.98); opacity: 0; animation: posterIn .58s cubic-bezier(.16,1,.3,1) both; animation-delay: var(--gallery-stagger); }
 .gallery-poster::before { content: ""; position: absolute; inset: 0; z-index: -1; background: none; opacity: 0; }
-.gallery-poster-media { height: 374px; display: grid; place-items: center; border-radius: 14px; border: 1px solid rgba(46,42,36,.18); background: var(--surface-2); box-shadow: 0 16px 34px rgba(46,42,36,.11); overflow: hidden; }
+.gallery-poster-media { position: relative; height: 374px; display: grid; place-items: center; border-radius: 14px; border: 1px solid rgba(46,42,36,.18); background: var(--surface-2); box-shadow: 0 16px 34px rgba(46,42,36,.11); overflow: hidden; }
 .gallery-poster-media img { width: auto; max-width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; transition: transform .45s cubic-bezier(.16,1,.3,1), filter .35s ease; }
+/* 动效条目：视频绝对定位铺满画心，contain 保证整张进框不裁。
+   不能用 width:auto + height:100%——preload="none" 的 video 在元数据到位前
+   没有内在尺寸，浏览器按 300×150 兜底，实测算出来 367×653、被画心裁掉下半截
+   （星座那张的「双鱼座」就这么没了）。absolute + inset:0 与画心的高度机制无关，稳。
+   pointer-events 关掉，点击落到外面那个 button 上，卡片照常"点开大图"。 */
+.gallery-poster-media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; pointer-events: none; }
+
+/* 动效组（tone=night）画心按竖版做。竖版海报塞进 4:3 横框，contain 之后只占中间
+   210 宽，两边各空 80，卡片看着发虚；立起来之后基本是满的。
+   比例取 5:8 不取 9:16：9:16 时卡片 747 高，超过 stage 的 692 可视高度，
+   图注被推到折叠线以下；5:8 下卡片约 672，正好一屏放得下，
+   视频两侧各留 19px 的信箱边，深色底上几乎看不出来。 */
+.gallery-poster[data-gallery-tone="night"] .gallery-poster-media { height: auto; aspect-ratio: 5 / 8; }
+
+/* 只有一两件的时候别硬按三列排：两张 395 的卡挤在 1280 的面板里，
+   右边空掉一整列，看着像少了一张。改成居中的窄列。 */
+.gallery-stage[data-count="1"] { grid-template-columns: minmax(0, 400px); justify-content: center; align-content: start; }
+.gallery-stage[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 400px)); justify-content: center; align-content: start; }
+/* 「动效」角标：只在有 video 的条目出现，告诉人这张会动。 */
+.gallery-poster-badge { position: absolute; right: 10px; top: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 9999px; border: 1px solid rgba(255,253,248,.20); background: rgba(20,16,10,.58); color: #f4efe4; font-size: 10px; font-style: normal; letter-spacing: .14em; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: none; }
 .gallery-poster:hover .gallery-poster-media img { transform: translateY(-4px) scale(1.014); filter: saturate(1.05) contrast(1.02); }
 .gallery-poster span { position: absolute; left: 24px; top: 22px; z-index: 2; color: rgba(46,42,36,.72); font-size: 11px; letter-spacing: .15em; text-shadow: 0 8px 18px rgba(255,253,248,.55); }
 .gallery-poster-caption { padding: 14px 2px 0; text-align: left; }
 .gallery-poster strong { display: block; color: var(--ink); font-size: 17px; line-height: 1.2; font-weight: 500; letter-spacing: 0; }
 .gallery-poster small { display: block; margin-top: 6px; color: rgba(46,42,36,.52); font-size: 11px; letter-spacing: .08em; }
 .gallery-poster[data-gallery-tone="silver"] .gallery-poster-caption { display: none; }
-.gallery-poster[data-gallery-tone="silver"] .gallery-poster-media { height: 432px; }
+/* 摄影组是横竖混排，原来这行是 height: 432px（给竖向海报用的定高）。
+   横构照片塞进 432 里会被压成一条 190px 的细带，上下各留一大片空地。
+   改成 4:3 画心 + cover 填满：十张统一成同样大小的方格，像一张印相目录；
+   点开的大图仍是完整画面，不损失内容。 */
+.gallery-poster[data-gallery-tone="silver"] .gallery-poster-media { height: auto; aspect-ratio: 4 / 3; }
+/* 图本身也要吃掉同一个比例。只写 height:100% 不行——画心的 height 是由
+   aspect-ratio 撑出来的，百分比高度在百分比解析这一步仍按"未定义"处理，
+   Chrome 会把 height:100% 退成 auto，竖构图于是按原比例长到 551px 被卡片裁掉。 */
+.gallery-poster[data-gallery-tone="silver"] .gallery-poster-media img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+/* 卡片的 min-height:486 是按竖向海报（432 图心 + 图注）配的；
+   画心改成 4:3 后卡片撑不到 486，会在图片下面留一段空盒子。 */
+.gallery-poster[data-gallery-tone="silver"] { min-height: 0; }
 .gallery-poster[data-gallery-tone="silver"] span { opacity: .58; }
 .poster-lightbox { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 34px; animation: lightboxIn .34s ease both; }
 .lightbox-backdrop { position: absolute; inset: 0; border: 0; background: rgba(46,42,36,.46); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); cursor: zoom-out; }
@@ -451,19 +482,19 @@ a { color: inherit; text-decoration: none; }
    图注只有 320×112 落在右下角），中间那一片空盒子把"点海报旁边的空白"吃掉了，
    所以只有点到 figure 外面才关得掉。设成 none 之后，空白处一路穿透到 backdrop。 */
 .lightbox-shell { position: relative; z-index: 1; display: grid; grid-template-columns: auto auto auto; align-items: center; gap: 16px; pointer-events: none; animation: lightboxFrameIn .52s cubic-bezier(.16,1,.3,1) both; }
-.lightbox-frame { margin: 0; display: grid; grid-template-columns: minmax(280px, min(54vh, 560px)) minmax(220px, 320px); gap: 22px; align-items: end; pointer-events: none; }
+/* 图注拆掉之后 figure 里只剩图和序号，单列纵向排。 */
+.lightbox-frame { margin: 0; display: grid; grid-template-columns: auto; justify-items: center; gap: 12px; pointer-events: none; }
 /* width/height 都给 auto：让盒子贴着图本身。原来是 width:100% + object-fit:contain，
    486 的列里放一张 375 宽的竖版海报，两侧各留 55px 的米色"信箱边"——那两条也是 img 的盒子，
    会接住点击，等于海报两边各有一段点不动、也关不掉的死区。
-   max-width 里那个 100% 是防溢出：列宽被挤到 280 时（768 那一档），
-   光有 54vh 会让图长到 350、横着戳出列外，压到左边的箭头。 */
-.lightbox-frame img { pointer-events: auto; justify-self: center; width: auto; height: auto; max-width: min(100%, 54vh, 560px); max-height: calc(100vh - 88px); border-radius: 22px; border: 1px solid rgba(46,42,36,.26); box-shadow: 0 34px 100px rgba(46,42,36,.18); }
-.lightbox-frame figcaption { pointer-events: auto; padding: 24px; border-radius: 24px; background: var(--surface); border: 1px solid rgba(46,42,36,.18); box-shadow: var(--shadow-lift); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-/* balance：窄一点的屏上图注卡只有 247 宽，「洲际夏至节气海报」会断成「…节气海 / 报」，
-   末行一个字。均分之后是「洲际夏至 / 节气海报」。 */
-.lightbox-frame strong { display: block; font-size: 26px; font-weight: 400; text-wrap: balance; }
-/* .52 在 #fffdf8 上只有 3.19:1，13px 正文级按 AA 要 4.5；.66 是 4.75 */
-.lightbox-frame span { display: block; margin-top: 10px; color: rgba(46,42,36,.66); font-size: 13px; letter-spacing: .12em; }
+   右侧那块 320 宽的文字卡拿掉以后腾出来的横向空间全部给图：
+   1440×900 下横构图从 486×325 长到 1000×667，竖海报仍然吃满高度（约 441×784）。 */
+.lightbox-frame img, .lightbox-frame video { pointer-events: auto; justify-self: center; width: auto; height: auto; max-width: min(calc(100vw - 250px), 1000px); max-height: calc(100vh - 116px); border-radius: 22px; border: 1px solid rgba(46,42,36,.26); box-shadow: 0 34px 100px rgba(46,42,36,.18); }
+
+/* 序号：原来钉在图注卡底部，现在图注没了，单独做成一颗悬浮的小药丸。
+   pointer-events 保持 none —— 让它不挡"点空白处关闭"。 */
+.lightbox-count { display: inline-flex; align-items: baseline; gap: 4px; padding: 7px 15px; border-radius: 9999px; background: rgba(255,253,248,.86); border: 1px solid rgba(46,42,36,.16); box-shadow: 0 10px 24px rgba(46,42,36,.10); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: rgba(46,42,36,.72); font-size: 12px; font-style: normal; letter-spacing: .12em; font-variant-numeric: tabular-nums; pointer-events: none; }
+.lightbox-count i { color: rgba(46,42,36,.40); font-style: normal; }
 
 /* 翻页按钮。位置交给 shell 的三列，所以永远贴在整块的两侧、跟着海报一起收放，
    不会在窄一点的屏上压到海报上面去。 */
@@ -471,24 +502,13 @@ a { color: inherit; text-decoration: none; }
 .lightbox-nav:hover { background: var(--accent); color: #fffdf8; transform: scale(1.05); }
 .lightbox-nav:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: 3px; }
 
-/* 序号：12px 等宽数字，比图注两行再低一档，用一条细线隔开 */
-.lightbox-count { display: flex; align-items: baseline; gap: 4px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(46,42,36,.16); color: rgba(46,42,36,.72); font-size: 12px; font-style: normal; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
-.lightbox-count i { color: rgba(46,42,36,.40); font-style: normal; }
-
 .lightbox-close { position: fixed; right: 34px; top: 30px; }
 
-/* 900 以下三样东西横着排不下：箭头 46×2 + 两条缝 + 图的列 + 图注列。
-   硬挤的实测结果是图被压到 280 宽、还戳出列外压住左边那个箭头。
-   这一段把箭头换到海报下面排一行，frame 拿满宽度——图反而能到 350 宽。 */
-@media (max-width: 900px) {
-  .lightbox-shell { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
-  .lightbox-frame { flex: 0 0 100%; }
-  .lightbox-nav { order: 2; }
-  /* 箭头挪到下面之后占掉 14+46 的高度，图的高度预算要跟着收：
-     100vh - 上下内边距 68 - 缝 14 - 箭头 46 - 余量 24。不收的话 768×844 下
-     实测整块 816 高、从 y34 起，底部 6px 被切掉。 */
-  .lightbox-frame img { max-height: calc(100vh - 152px); }
-}
+/* 这里原有一段 @media (max-width:900px)：图注占掉 320 宽之后，箭头 46×2 + 两条缝
+   + 图的列 + 图注列在 900 以下挤不下，只能把箭头挪到图下面排一行。
+   图注拆掉之后那一列没有了，760 宽时整块只要 635（46+16+511+16+46），
+   离可用宽度还有富余，所以整段删掉，让 760–900 这一档也用两侧箭头、图也更大。
+   760 以下仍走下面那段移动端规则（86vw / 70vh）。 */
 
 @keyframes galleryShellIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes galleryVeilIn { from { opacity: 0; } to { opacity: 1; } }
@@ -690,7 +710,7 @@ a { color: inherit; text-decoration: none; }
   /* 手机上再窄一档：图注从"右侧一列"变成"图下面一块"（同折页那套） */
   .poster-lightbox { padding: 16px; }
   .lightbox-frame { grid-template-columns: 1fr; gap: 14px; align-items: center; }
-  .lightbox-frame img { max-width: min(86vw, 520px); max-height: 70vh; margin: 0 auto; }
+  .lightbox-frame img, .lightbox-frame video { max-width: min(86vw, 520px); max-height: 70vh; margin: 0 auto; }
   .lightbox-frame figcaption { padding: 18px; }
   .lightbox-nav { width: 44px; height: 44px; }
   .lightbox-count { margin-top: 12px; padding-top: 12px; }
